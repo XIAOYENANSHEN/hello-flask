@@ -212,5 +212,243 @@ def index():
     )
 
 
+FINANCE_PAGE_HTML = """\
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>财务智能体</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",sans-serif;background:#f0f2f5;color:#1a1a2e;padding:20px}
+.container{max-width:760px;margin:0 auto}
+h1{text-align:center;font-size:22px;margin:10px 0 6px}
+.sub{text-align:center;color:#888;font-size:12px;margin-bottom:18px;line-height:1.6}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tab{flex:1;padding:10px;border:1px solid #d9dde8;border-radius:10px;background:#fff;font-size:14px;color:#555;cursor:pointer}
+.tab.active{background:#4a5fc1;border-color:#4a5fc1;color:#fff;font-weight:600}
+.card{background:#fff;border-radius:12px;padding:18px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.card h2{font-size:15px;margin-bottom:10px}
+.form-grid{display:flex;flex-wrap:wrap;gap:8px}
+.field{flex:1 1 120px;padding:8px 10px;border:1px solid #e0e0e0;border-radius:8px;font-size:13px;outline:none;background:#fff;color:#1a1a2e}
+.field:focus{border-color:#4a5fc1}
+.btn{margin-top:10px;padding:9px 16px;border:none;border-radius:8px;background:#4a5fc1;color:#fff;font-size:14px;font-weight:500;cursor:pointer}
+.btn:hover{background:#3c4fa5}
+.err{color:#d32f2f;font-size:12px;margin-top:8px;min-height:16px}
+.stat-row{display:flex;gap:12px;margin-bottom:14px}
+.stat-box{flex:1;text-align:center;background:#f8f9fa;border-radius:8px;padding:10px}
+.stat-val{font-size:19px;font-weight:700;color:#4a5fc1}
+.stat-val.neg{color:#d32f2f}
+.stat-lbl{font-size:11px;color:#888;margin-top:2px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:#888;font-weight:500;font-size:12px;padding:8px 6px;border-bottom:1px solid #eee}
+td{padding:9px 6px;border-bottom:1px solid #f2f2f2}
+tbody tr:last-child td{border-bottom:none}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px}
+.tag-in{background:#e8f5e9;color:#2e7d32}
+.tag-out{background:#fdecea;color:#c62828}
+.list-item{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #f2f2f2}
+.list-item:last-child{border:none}
+.list-info{flex:1}
+.list-label{font-size:13px;font-weight:500}
+.list-note{font-size:11px;color:#9a9a9a;margin-top:2px}
+.reimb-amount{font-size:14px;font-weight:600;color:#4a5fc1;min-width:88px}
+.status{font-size:11px;padding:3px 9px;border-radius:10px;background:#fff8e1;color:#b26a00;white-space:nowrap}
+.empty{text-align:center;color:#bbb;padding:18px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>\U0001f4b0 财务智能体</h1>
+<p class="sub">总账与报销数据录入与汇总（本期仅前端界面，数据保存在浏览器内存中，刷新页面后清空）</p>
+
+<div class="tabs">
+<button class="tab active" id="tabLedger" onclick="switchView('ledger')">总账</button>
+<button class="tab" id="tabReimburse" onclick="switchView('reimburse')">报销</button>
+</div>
+
+<div id="ledgerView">
+<div class="card">
+<h2>录入收支流水</h2>
+<div class="form-grid">
+<select class="field" id="ledgerType">
+<option value="income">收入</option>
+<option value="expense">支出</option>
+</select>
+<input class="field" id="ledgerAmount" type="number" min="0" step="0.01" placeholder="金额（元）">
+<select class="field" id="ledgerCategory">
+<option value="工资">工资</option>
+<option value="奖金">奖金</option>
+<option value="投资收益">投资收益</option>
+<option value="餐饮">餐饮</option>
+<option value="交通">交通</option>
+<option value="居住">居住</option>
+<option value="购物">购物</option>
+<option value="娱乐">娱乐</option>
+<option value="其他">其他</option>
+</select>
+<input class="field" id="ledgerNote" type="text" maxlength="200" placeholder="说明（可选）">
+<input class="field" id="ledgerDate" type="date">
+</div>
+<button class="btn" id="ledgerAddBtn" onclick="addLedgerEntry()">添加流水</button>
+<div class="err" id="ledgerError"></div>
+</div>
+
+<div class="card">
+<h2>汇总</h2>
+<div class="stat-row">
+<div class="stat-box"><div class="stat-val" id="totalIncome">\u00a50.00</div><div class="stat-lbl">收入合计</div></div>
+<div class="stat-box"><div class="stat-val" id="totalExpense">\u00a50.00</div><div class="stat-lbl">支出合计</div></div>
+<div class="stat-box"><div class="stat-val" id="balance">\u00a50.00</div><div class="stat-lbl">结余</div></div>
+</div>
+</div>
+
+<div class="card">
+<h2>收支流水</h2>
+<table>
+<thead>
+<tr><th>日期</th><th>类型</th><th>分类</th><th>说明</th><th style="text-align:right">金额</th></tr>
+</thead>
+<tbody id="ledgerList"></tbody>
+</table>
+</div>
+</div>
+
+<div id="reimburseView" style="display:none">
+<div class="card">
+<h2>提交报销单</h2>
+<div class="form-grid">
+<input class="field" id="reimbAmount" type="number" min="0" step="0.01" placeholder="报销金额（元）">
+<input class="field" id="reimbNote" type="text" maxlength="200" placeholder="报销说明（事由）">
+</div>
+<button class="btn" id="reimbSubmitBtn" onclick="submitReimbursement()">提交报销</button>
+<div class="err" id="reimbError"></div>
+</div>
+
+<div class="card">
+<h2>报销列表</h2>
+<div id="reimbList"></div>
+</div>
+</div>
+</div>
+<script>
+var ledger=[];
+var reimbursements=[];
+var DEFAULT_STATUS='待审批';
+var nextId=1;
+
+function esc(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function pad(n){
+  return n<10?'0'+n:''+n;
+}
+function money(n){
+  var v=Number(n);
+  if(isNaN(v)){v=0}
+  var neg=v<0;
+  return (neg?'-':'')+'\u00a5'+Math.abs(v).toFixed(2);
+}
+function dateStr(d){
+  return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+}
+function switchView(name){
+  var isLedger=name==='ledger';
+  document.getElementById('ledgerView').style.display=isLedger?'block':'none';
+  document.getElementById('reimburseView').style.display=isLedger?'none':'block';
+  document.getElementById('tabLedger').classList.toggle('active',isLedger);
+  document.getElementById('tabReimburse').classList.toggle('active',!isLedger);
+}
+function addLedgerEntry(){
+  var type=document.getElementById('ledgerType').value;
+  var amount=parseFloat(document.getElementById('ledgerAmount').value);
+  var category=document.getElementById('ledgerCategory').value;
+  var note=document.getElementById('ledgerNote').value.trim();
+  var date=document.getElementById('ledgerDate').value;
+  var err=document.getElementById('ledgerError');
+  err.textContent='';
+  if(!date){err.textContent='请选择日期';return}
+  if(isNaN(amount)||amount<=0){err.textContent='请输入大于 0 的金额';return}
+  ledger.push({id:nextId++,type:type,amount:amount,category:category,note:note,date:date});
+  document.getElementById('ledgerAmount').value='';
+  document.getElementById('ledgerNote').value='';
+  renderLedger();
+}
+function renderLedger(){
+  var income=0;
+  var expense=0;
+  ledger.forEach(function(e){
+    if(e.type==='income'){income+=e.amount}else{expense+=e.amount}
+  });
+  document.getElementById('totalIncome').textContent=money(income);
+  document.getElementById('totalExpense').textContent=money(expense);
+  var bal=income-expense;
+  var balEl=document.getElementById('balance');
+  balEl.textContent=money(bal);
+  balEl.classList.toggle('neg',bal<0);
+  var tbody=document.getElementById('ledgerList');
+  if(!ledger.length){
+    tbody.innerHTML='<tr><td colspan="5" class="empty">还没有流水记录，先添加一笔</td></tr>';
+    return;
+  }
+  tbody.innerHTML=ledger.slice().reverse().map(function(e){
+    var isIncome=e.type==='income';
+    return '<tr>'+
+      '<td>'+esc(e.date)+'</td>'+
+      '<td><span class="tag '+(isIncome?'tag-in':'tag-out')+'">'+(isIncome?'收入':'支出')+'</span></td>'+
+      '<td>'+esc(e.category)+'</td>'+
+      '<td>'+esc(e.note||'-')+'</td>'+
+      '<td class="num">'+(isIncome?'+':'-')+money(e.amount)+'</td>'+
+      '</tr>';
+  }).join('');
+}
+function submitReimbursement(){
+  var amount=parseFloat(document.getElementById('reimbAmount').value);
+  var note=document.getElementById('reimbNote').value.trim();
+  var err=document.getElementById('reimbError');
+  err.textContent='';
+  if(isNaN(amount)||amount<=0){err.textContent='请输入大于 0 的报销金额';return}
+  if(!note){err.textContent='请填写报销说明';return}
+  var now=new Date();
+  var time=dateStr(now)+' '+pad(now.getHours())+':'+pad(now.getMinutes());
+  reimbursements.push({id:nextId++,amount:amount,note:note,status:DEFAULT_STATUS,time:time});
+  document.getElementById('reimbAmount').value='';
+  document.getElementById('reimbNote').value='';
+  renderReimb();
+}
+function renderReimb(){
+  var list=document.getElementById('reimbList');
+  if(!reimbursements.length){
+    list.innerHTML='<p class="empty">还没有报销单，提交第一条试试</p>';
+    return;
+  }
+  list.innerHTML=reimbursements.slice().reverse().map(function(r){
+    return '<div class="list-item">'+
+      '<span class="reimb-amount">'+money(r.amount)+'</span>'+
+      '<div class="list-info"><div class="list-label">'+esc(r.note)+'</div>'+
+      '<div class="list-note">'+esc(r.time)+'</div></div>'+
+      '<span class="status">'+esc(r.status)+'</span>'+
+      '</div>';
+  }).join('');
+}
+function initFinance(){
+  document.getElementById('ledgerDate').value=dateStr(new Date());
+  renderLedger();
+  renderReimb();
+}
+initFinance();
+</script>
+</body>
+</html>
+"""
+
+
+@app.route("/finance")
+def finance():
+    return render_template_string(FINANCE_PAGE_HTML)
+
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=True)
