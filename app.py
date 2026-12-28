@@ -348,7 +348,8 @@ function pad(n){
 function money(n){
   var v=Number(n);
   if(isNaN(v)){v=0}
-  return '\u00a5'+v.toFixed(2);
+  var neg=v<0;
+  return (neg?'-':'')+'\u00a5'+Math.abs(v).toFixed(2);
 }
 function dateStr(d){
   return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
